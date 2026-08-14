@@ -174,7 +174,7 @@ class Player:
 
     def take_damage(self, amount, sound_manager, vfx_manager):
         if self.is_invulnerable:
-            return False
+            return False, None
 
         # Check Auto-Bomb Rescue if health would be fatal or low
         if self.auto_bomb_rescue and (self.bombs > 0 or self.infinite_bombs) and (self.health <= amount * 1.5):

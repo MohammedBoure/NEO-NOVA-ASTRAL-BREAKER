@@ -9,7 +9,7 @@ from src.config import (
     COLOR_CYAN, COLOR_YELLOW, COLOR_GREEN, COLOR_RED, COLOR_WHITE,
     COLOR_GRAY_LIGHT, COLOR_GRAY_DARK, COLOR_GRAY_MID, COLOR_GOLD, COLOR_NEON_PINK
 )
-from src.enemies import DroneScout, AssaultCruiser, LaserSniper, DanmakuOrb, EliteInterceptor
+from src.enemies import DroneScout, AssaultCruiser, LaserSniper, DanmakuOrb, EliteInterceptor, BarrierDestroyer
 from src.bosses import AstralDreadnought
 
 class TrainingDojo:
@@ -79,7 +79,9 @@ class TrainingDojo:
         self.spawn_timer = 0.0
 
         drill_id = self.current_drill["id"]
-        if drill_id == "BOSS_P1":
+        if drill_id == "MIDBOSS":
+            game_ref.enemies.append(BarrierDestroyer(PLAY_AREA_WIDTH / 2, -60))
+        elif drill_id == "BOSS_P1":
             game_ref.boss = AstralDreadnought(PLAY_AREA_WIDTH / 2, -100, start_phase=1)
         elif drill_id == "BOSS_P2":
             game_ref.boss = AstralDreadnought(PLAY_AREA_WIDTH / 2, -100, start_phase=2)
@@ -115,6 +117,11 @@ class TrainingDojo:
             if self.spawn_timer >= 6.5 or len(game_ref.enemies) == 0:
                 self.spawn_timer = 0.0
                 game_ref.enemies.append(DanmakuOrb(PLAY_AREA_WIDTH / 2, -40))
+
+        elif drill_id == "MIDBOSS":
+            if len(game_ref.enemies) == 0:
+                self.spawn_timer = 0.0
+                game_ref.enemies.append(BarrierDestroyer(PLAY_AREA_WIDTH / 2, -60))
 
     def draw_dojo_overlay(self, surface, x, y, width, height):
         # Draw Training Dojo HUD Panel
@@ -167,7 +174,7 @@ class TrainingDojo:
         # Controls Footer
         y_foot = y + height - 70
         pygame.draw.line(surface, COLOR_GRAY_MID, (x + 14, y_foot), (x + width - 14, y_foot), 1)
-        foot_1 = self.font_text.render("[1-7] or [N/P] Select Drill", True, COLOR_WHITE)
+        foot_1 = self.font_text.render("[1-8] or [N/P] Select Drill", True, COLOR_WHITE)
         foot_2 = self.font_text.render("[R] Reset Drill  [C] Clear Bullets", True, COLOR_CYAN)
         foot_3 = self.font_text.render("[ESC] Return to Main Menu", True, COLOR_GRAY_LIGHT)
         surface.blit(foot_1, (x + 14, y_foot + 6))

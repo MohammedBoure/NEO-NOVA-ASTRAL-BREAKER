@@ -2,7 +2,7 @@
 Player Entity System 2.0
 Implements player ships (Valkyrie, Phantom, Titan, Solaris), satellite wingmen drones,
 Hyper Drive Overdrive, Focus Mode precision hitbox, Grazing, Auto-Bomb Rescue,
-Hexagonal kinetic forcefields, and Afterimage Dashing.
+Hexagonal kinetic forcefields, and Afterimage Dashing with crisp sprite rendering.
 """
 import math
 import random
@@ -14,6 +14,7 @@ from src.config import (
 )
 from src.weapons import PlayerBullet, HomingMissile, NovaBomb
 from src.vfx import HexForceField, GlowCache
+from src.assets import AssetManager
 
 class WingmanDrone:
     """Escort combat drone that flanks the player ship and fires in synchrony."""
@@ -23,7 +24,7 @@ class WingmanDrone:
         self.x = 0
         self.y = 0
         self.angle = (index / max(1, total)) * math.pi * 2
-        self.radius = 4
+        self.radius = 5
 
     def update(self, dt, player_x, player_y, is_focusing):
         self.angle += 3.5 * dt
@@ -44,10 +45,17 @@ class WingmanDrone:
 
     def draw(self, surface, color):
         cx, cy = int(self.x), int(self.y)
-        glow_surf = GlowCache.get_glow_surf(10, color, alpha=110)
+        am = AssetManager.get_instance()
+        sprite = am.get("ships/drone")
+
+        glow_surf = GlowCache.get_glow_surf(10, color, alpha=100)
         surface.blit(glow_surf, (cx - 10, cy - 10), special_flags=pygame.BLEND_ADD)
-        pygame.draw.circle(surface, color, (cx, cy), self.radius)
-        pygame.draw.circle(surface, COLOR_WHITE, (cx, cy), max(1, self.radius - 2))
+
+        if sprite:
+            surface.blit(sprite, (cx - sprite.get_width() // 2, cy - sprite.get_height() // 2))
+        else:
+            pygame.draw.circle(surface, color, (cx, cy), self.radius)
+            pygame.draw.circle(surface, COLOR_WHITE, (cx, cy), max(1, self.radius - 2))
 
 class Player:
     def __init__(self, ship_key="VALKYRIE", difficulty_config=None):
@@ -176,7 +184,7 @@ class Player:
         if self.is_invulnerable:
             return False, None
 
-        # Check Auto-Bomb Rescue if health would be fatal or low
+        # Check Auto-Bomb Rescue if health would be fatal or low in Cadet mode
         if self.auto_bomb_rescue and (self.bombs > 0 or self.infinite_bombs) and (self.health <= amount * 1.5):
             bomb = self.trigger_bomb(sound_manager, vfx_manager)
             vfx_manager.add_floating_text("AUTO-BOMB RESCUE!", self.x - 70, self.y - 50, color=COLOR_GREEN, is_crit=True)
@@ -187,7 +195,7 @@ class Player:
         sound_manager.play('hit')
         self.shield_impact_timer = 0.35
 
-        # Shield absorbs first
+        # Shield absorbs damage first
         if self.shields > 0:
             self.shields -= amount
             if self.shields < 0:
@@ -199,7 +207,7 @@ class Player:
         self.shield_regen_timer = self.shield_regen_delay
         self.invulnerable_timer = 1.8
 
-        if self.power_level > 1 and random.random() < 0.4:
+        if self.power_level > 1 and random.random() < 0.35:
             self.power_level = max(1, self.power_level - 1)
 
         return self.health <= 0, None
@@ -250,7 +258,7 @@ class Player:
         if (keys[pygame.K_c] or keys[pygame.K_LCTRL]) and self.dash_cooldown <= 0 and (dx != 0 or dy != 0):
             self.trigger_dash(dx, dy, sound_manager, vfx_manager)
 
-        # Hyper Drive Activation Input (V or Space while not in menu)
+        # Hyper Drive Activation Input
         if keys[pygame.K_v] and self.hyper_gauge >= 100.0 and not self.is_hyper:
             self.activate_hyper_drive(sound_manager, vfx_manager)
 
@@ -271,7 +279,7 @@ class Player:
             self.y += dy * current_speed * (dt * 60)
 
         # Banking tilt
-        target_tilt = dx * 20.0
+        target_tilt = dx * 18.0
         self.tilt += (target_tilt - self.tilt) * 11.0 * dt
 
         # Screen bounds
@@ -408,15 +416,20 @@ class Player:
         if self.ship_key == "TITAN":
             d_x = self.x + math.cos(self.aegis_angle) * 36
             d_y = self.y + math.sin(self.aegis_angle) * 28
-            glow_surf = GlowCache.get_glow_surf(12, COLOR_YELLOW, alpha=140)
+            am = AssetManager.get_instance()
+            aegis_sprite = am.get("ships/aegis")
+            glow_surf = GlowCache.get_glow_surf(12, COLOR_YELLOW, alpha=130)
             surface.blit(glow_surf, (int(d_x - 12), int(d_y - 12)), special_flags=pygame.BLEND_ADD)
-            pygame.draw.circle(surface, COLOR_YELLOW, (int(d_x), int(d_y)), 6)
-            pygame.draw.circle(surface, COLOR_WHITE, (int(d_x), int(d_y)), 3)
+            if aegis_sprite:
+                surface.blit(aegis_sprite, (int(d_x - aegis_sprite.get_width() // 2), int(d_y - aegis_sprite.get_height() // 2)))
+            else:
+                pygame.draw.circle(surface, COLOR_YELLOW, (int(d_x), int(d_y)), 6)
+                pygame.draw.circle(surface, COLOR_WHITE, (int(d_x), int(d_y)), 3)
 
         # Draw Hexagonal Energy Forcefield Barrier
         if self.shields > 0:
             HexForceField.draw_shield(
-                surface, self.x, self.y, radius=30,
+                surface, self.x, self.y, radius=32,
                 color=COLOR_CYAN,
                 health_ratio=self.shields / self.max_shields,
                 impact_timer=self.shield_impact_timer
@@ -438,27 +451,32 @@ class Player:
         plume_surf = pygame.Surface((20, plume_h + 6), pygame.SRCALPHA)
         p_col = (0, 240, 255, min(255, alpha)) if not self.is_hyper else (255, 160, 30, min(255, alpha))
         pygame.draw.polygon(plume_surf, p_col, [(4, 0), (16, 0), (10, plume_h)])
-        surface.blit(plume_surf, (cx - 10, cy + 12), special_flags=pygame.BLEND_ADD)
+        surface.blit(plume_surf, (cx - 10, cy + 14), special_flags=pygame.BLEND_ADD)
 
-        # Hull Polygon Coordinates
-        bank = tilt * 0.4
-        pts = [
-            (cx, cy - 22),
-            (cx + 20 + bank, cy + 14),
-            (cx + 12, cy + 18),
-            (cx + 6, cy + 11),
-            (cx - 6, cy + 11),
-            (cx - 12, cy + 18),
-            (cx - 20 + bank, cy + 14),
-        ]
+        # Render Ship Sprite
+        am = AssetManager.get_instance()
+        sprite_key = f"ships/{self.ship_key.lower()}"
+        sprite = am.get(sprite_key)
 
-        ship_surf = pygame.Surface((64, 64), pygame.SRCALPHA)
-        local_pts = [(p[0] - cx + 32, p[1] - cy + 32) for p in pts]
-        r, g, b = primary_color[:3]
-        pygame.draw.polygon(ship_surf, (16, 20, 34, alpha), local_pts)
-        pygame.draw.polygon(ship_surf, (r, g, b, alpha), local_pts, 2)
-
-        # Cockpit canopy
-        pygame.draw.ellipse(ship_surf, (245, 252, 255, alpha), (29, 21, 6, 14))
-
-        surface.blit(ship_surf, (cx - 32, cy - 32))
+        if sprite:
+            if alpha < 255:
+                s_copy = sprite.copy()
+                s_copy.set_alpha(alpha)
+                surface.blit(s_copy, (cx - s_copy.get_width() // 2, cy - s_copy.get_height() // 2))
+            else:
+                surface.blit(sprite, (cx - sprite.get_width() // 2, cy - sprite.get_height() // 2))
+        else:
+            # Procedural Hull Fallback
+            bank = tilt * 0.4
+            pts = [
+                (cx, cy - 22), (cx + 20 + bank, cy + 14), (cx + 12, cy + 18),
+                (cx + 6, cy + 11), (cx - 6, cy + 11), (cx - 12, cy + 18),
+                (cx - 20 + bank, cy + 14),
+            ]
+            ship_surf = pygame.Surface((64, 64), pygame.SRCALPHA)
+            local_pts = [(p[0] - cx + 32, p[1] - cy + 32) for p in pts]
+            r, g, b = primary_color[:3]
+            pygame.draw.polygon(ship_surf, (16, 20, 34, alpha), local_pts)
+            pygame.draw.polygon(ship_surf, (r, g, b, alpha), local_pts, 2)
+            pygame.draw.ellipse(ship_surf, (245, 252, 255, alpha), (29, 21, 6, 14))
+            surface.blit(ship_surf, (cx - 32, cy - 32))

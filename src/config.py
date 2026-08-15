@@ -1,6 +1,7 @@
 """
 NEO NOVA: ASTRAL BREAKER // CONFIGURATION & CONSTANTS
-Defines display parameters, color palettes, difficulty presets, ship archetypes, and training drill configs.
+Defines display parameters, color palettes, difficulty presets, ship archetypes,
+campaign stage choreographies, training drill configs, and gameplay balance settings.
 """
 import os
 import pygame
@@ -49,11 +50,11 @@ COLOR_GRAY_LIGHT = (155, 170, 200)
 # Sound & Audio Settings
 SAMPLE_RATE = 44100
 
-# Difficulty Presets
+# Difficulty Presets with Comprehensive Balance Modifiers
 DIFFICULTIES = {
     "CADET": {
         "name": "CADET (RELAXED / TRAINING)",
-        "desc": "Slower bullets, auto-bomb rescue safety net, faster shields, and generous drops.",
+        "desc": "Relaxed bullet speeds, auto-bomb rescue safety net, faster shield regen, and generous drops.",
         "bullet_speed_mult": 0.65,
         "enemy_fire_rate_mult": 0.70,
         "player_hp_mult": 1.5,
@@ -66,7 +67,7 @@ DIFFICULTIES = {
     },
     "PILOT": {
         "name": "PILOT (BALANCED ARCADE)",
-        "desc": "Thrilling arcade balance, dynamic pacing, rewarding combos, and hyper mode.",
+        "desc": "Recommended experience: fair challenge, dynamic pacing, satisfying combos, and hyper mode.",
         "bullet_speed_mult": 0.85,
         "enemy_fire_rate_mult": 0.90,
         "player_hp_mult": 1.0,
@@ -78,8 +79,8 @@ DIFFICULTIES = {
         "badge_color": COLOR_CYAN
     },
     "VETERAN": {
-        "name": "VETERAN (DANMAKU HELL)",
-        "desc": "High-velocity bullet storms for seasoned arcade masters. Maximum score multiplier.",
+        "name": "VETERAN (DANMAKU VETERAN)",
+        "desc": "High-velocity bullet storms for seasoned arcade pilots. 1.5x score multiplier for high rankings.",
         "bullet_speed_mult": 1.05,
         "enemy_fire_rate_mult": 1.10,
         "player_hp_mult": 0.85,
@@ -89,6 +90,20 @@ DIFFICULTIES = {
         "graze_radius_mult": 0.85,
         "score_mult": 1.5,
         "badge_color": COLOR_NEON_PINK
+    },
+    "MASTER": {
+        "name": "MASTER (DANMAKU HELL)",
+        "desc": "Apocalyptic bullet density, revenge bullet bursts upon enemy destruction, and maximum 2.0x score multiplier.",
+        "bullet_speed_mult": 1.25,
+        "enemy_fire_rate_mult": 1.25,
+        "player_hp_mult": 0.70,
+        "auto_bomb_rescue": False,
+        "shield_delay": 5.5,
+        "shield_regen_rate": 8.0,
+        "graze_radius_mult": 0.75,
+        "revenge_bullets": True,
+        "score_mult": 2.0,
+        "badge_color": COLOR_RED
     }
 }
 
@@ -152,6 +167,31 @@ SHIP_TYPES = {
     }
 }
 
+# Campaign Stage Metadata
+STAGES = [
+    {
+        "id": 1,
+        "name": "STAGE 1: ORBITAL DEFENSE",
+        "subtitle": "SECTOR 01 // HIGH-ORBIT RECON PATROL",
+        "bg_theme": "cyber_blue",
+        "target_score": 150000
+    },
+    {
+        "id": 2,
+        "name": "STAGE 2: ASTEROID FORTRESS",
+        "subtitle": "SECTOR 02 // DANMAKU BELT STRONGHOLD",
+        "bg_theme": "solar_amber",
+        "target_score": 350000
+    },
+    {
+        "id": 3,
+        "name": "STAGE 3: ASTRAL CITADEL",
+        "subtitle": "SECTOR 03 // FLAGSHIP AETHEL-01 DREADNOUGHT",
+        "bg_theme": "deep_nebula",
+        "target_score": 750000
+    }
+]
+
 # Training Dojo Drills
 TRAINING_DRILLS = [
     {
@@ -179,20 +219,26 @@ TRAINING_DRILLS = [
         "tips": "Tip: Hold SHIFT to slow your ship and reveal the inner core hitbox. Move in circular arcs."
     },
     {
+        "id": "MIDBOSS",
+        "name": "5. MID-BOSS: GOLIATH DESTROYER",
+        "desc": "Practice fighting the armored Mech Destroyer mid-boss with twin gatling flak and rotating barriers.",
+        "tips": "Tip: Focus fire on the central core during weapon reload intervals."
+    },
+    {
         "id": "BOSS_P1",
-        "name": "5. BOSS: PHASE 1 (RINGS & FLAK)",
+        "name": "6. BOSS: PHASE 1 (RINGS & FLAK)",
         "desc": "Master the Dreadnought's expanding 16-way shockwave rings and flank vulcan fire.",
         "tips": "Tip: Stay between ring bullet gaps and time your dash when flak turrets converge."
     },
     {
         "id": "BOSS_P2",
-        "name": "6. BOSS: PHASE 2 (BLOSSOM VORTEX)",
+        "name": "7. BOSS: PHASE 2 (BLOSSOM VORTEX)",
         "desc": "Survive the quad-arm spinning flower spiral combined with aimed heavy plasma orbs.",
         "tips": "Tip: Graze near bullet clusters to charge your HYPER DRIVE gauge for instant counterattacks."
     },
     {
         "id": "BOSS_P3",
-        "name": "7. BOSS: PHASE 3 (APOCALYPSE STORM)",
+        "name": "8. BOSS: PHASE 3 (APOCALYPSE OVERDRIVE)",
         "desc": "The ultimate Danmaku test: counter-rotating 6-arm vortex and curtain needle walls.",
         "tips": "Tip: Unleash HYPER DRIVE (`V` / `Space`) or Nova Bomb (`X`) when cornered."
     }

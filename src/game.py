@@ -1,7 +1,7 @@
 """
-Core Game Engine & Wave Choreographer 2.0
-Coordinates gameplay loops, training academy, wave choreography, boss staging,
-hit detection, and state transitions.
+Core Game Engine & Campaign Choreographer 2.0
+Coordinates gameplay loops, training academy, multi-stage campaign progression,
+boss staging, hit detection, difficulty scaling, and state transitions.
 """
 import math
 import random
@@ -15,7 +15,7 @@ from src.config import (
 )
 from src.player import Player
 from src.weapons import NovaBomb
-from src.enemies import DroneScout, AssaultCruiser, LaserSniper, DanmakuOrb, EliteInterceptor
+from src.enemies import DroneScout, AssaultCruiser, LaserSniper, DanmakuOrb, EliteInterceptor, BarrierDestroyer
 from src.bosses import AstralDreadnought
 from src.drops import DropItem
 from src.vfx import VFXManager
@@ -23,16 +23,20 @@ from src.audio import SoundManager
 from src.background import SpaceBackground
 from src.ui import HUD, MenuManager, HighScoreManager
 from src.training import TrainingDojo
+from src.stages import StageManager
+from src.assets import AssetManager
 
 class Game:
     def __init__(self):
         self.state = "MENU"  # "MENU", "PLAYING", "TRAINING", "PAUSED", "GAME_OVER"
+        self.assets = AssetManager.get_instance()
         self.vfx = VFXManager()
         self.audio = SoundManager.get_instance()
         self.background = SpaceBackground()
         self.hud = HUD()
         self.menu = MenuManager()
         self.training = TrainingDojo()
+        self.stages = StageManager()
         self.high_score = HighScoreManager.load_high_score()
         self.is_new_record = False
         self.player_won = False
@@ -58,8 +62,6 @@ class Game:
         self.multiplier_timer = 0.0
         self.graze_count = 0
         self.game_timer = 0.0
-        self.wave_timer = 0.0
-        self.wave_index = 0
         self.boss_spawned = False
 
     def start_game(self, ship_key, difficulty="PILOT"):
@@ -80,12 +82,11 @@ class Game:
         self.multiplier_timer = 0.0
         self.graze_count = 0
         self.game_timer = 0.0
-        self.wave_timer = 0.0
-        self.wave_index = 0
         self.boss_spawned = False
         self.is_new_record = False
         self.player_won = False
 
+        self.stages.reset_campaign()
         self.state = "PLAYING"
         self.audio.start_track("arcade")
 
@@ -109,7 +110,6 @@ class Game:
         self.multiplier_timer = 0.0
         self.graze_count = 0
         self.game_timer = 0.0
-        self.wave_timer = 0.0
 
         self.state = "TRAINING"
         self.training.reset_drill(self)
@@ -141,9 +141,7 @@ class Game:
 
         # Training simulation speed scaling
         eff_dt = dt * (self.training.sim_speed if self.state == "TRAINING" else 1.0)
-
         self.game_timer += eff_dt
-        self.wave_timer += eff_dt
 
         # Multiplier decay
         if self.multiplier > 1.0:
@@ -271,7 +269,7 @@ class Game:
 
         # Enemy Bullets, Grazing & Lethal Hit Resolution
         for eb in self.enemy_bullets:
-            eb.update(eff_dt)
+            eb.update(eff_dt, speed_scale=bullet_spd_scale)
             if not eb.active:
                 continue
 
@@ -337,58 +335,15 @@ class Game:
 
         self.drops = [d for d in self.drops if d.active]
 
-        # Wave Spawning Choreography (Playing state) or Training updates
+        # Multi-Stage Campaign Progression or Training
         if self.state == "PLAYING":
-            self._manage_waves()
+            self.stages.update(eff_dt, self)
         elif self.state == "TRAINING":
             self.training.update(eff_dt, self)
 
-    def _manage_waves(self):
-        if self.boss_spawned:
-            return
-
-        if self.wave_timer >= 2.0 and self.wave_index == 0:
-            self.wave_index = 1
-            for i in range(5):
-                self.enemies.append(DroneScout(80 + i * 130, -30 - i * 40, direction=1 if i % 2 == 0 else -1))
-
-        elif self.wave_timer >= 7.5 and self.wave_index == 1:
-            self.wave_index = 2
-            self.enemies.append(AssaultCruiser(180, -40))
-            self.enemies.append(AssaultCruiser(PLAY_AREA_WIDTH - 180, -60))
-
-        elif self.wave_timer >= 14.0 and self.wave_index == 2:
-            self.wave_index = 3
-            self.enemies.append(LaserSniper(120, -30))
-            self.enemies.append(LaserSniper(PLAY_AREA_WIDTH - 120, -30))
-            self.enemies.append(DanmakuOrb(PLAY_AREA_WIDTH / 2, -40))
-
-        elif self.wave_timer >= 21.0 and self.wave_index == 3:
-            self.wave_index = 4
-            self.enemies.append(EliteInterceptor(PLAY_AREA_WIDTH / 2, -50))
-            for i in range(4):
-                self.enemies.append(DroneScout(100 + i * 140, -20 - i * 30))
-
-        elif self.wave_timer >= 30.0 and self.wave_index == 4:
-            self.wave_index = 5
-            self.enemies.append(DanmakuOrb(150, -50))
-            self.enemies.append(DanmakuOrb(PLAY_AREA_WIDTH - 150, -50))
-            self.enemies.append(AssaultCruiser(PLAY_AREA_WIDTH / 2, -50))
-
-        elif self.wave_timer >= 40.0 and self.wave_index == 5:
-            # Boss Encounter Trigger!
-            self.wave_index = 6
-            self.boss_spawned = True
-            self.audio.start_track("boss")
-            self.audio.play('alarm')
-            self.vfx.trigger_flash((255, 30, 60), 240)
-            self.vfx.add_trauma(0.85)
-            self.vfx.add_floating_text("WARNING: FLAGSHIP APPROACHING", PLAY_AREA_WIDTH / 2 - 160, 200, color=COLOR_RED, is_crit=True)
-            self.boss = AstralDreadnought(PLAY_AREA_WIDTH / 2, -120, start_phase=1)
-
     def _on_boss_defeated(self):
-        pts = self.add_score(150000)
-        self.vfx.add_floating_text(f"BOSS DEFEATED! +{pts:,}", PLAY_AREA_WIDTH / 2 - 110, 300, color=COLOR_GOLD, is_crit=True)
+        pts = self.add_score(200000)
+        self.vfx.add_floating_text(f"FLAGSHIP DESTROYED! +{pts:,}", PLAY_AREA_WIDTH / 2 - 130, 300, color=COLOR_GOLD, is_crit=True)
         if self.boss:
             self.boss.spawn_drops(self.drops)
         self._on_player_game_over(won=True)
@@ -419,6 +374,9 @@ class Game:
                     self.audio.play('menu_move')
                 elif event.key == pygame.K_3:
                     self.menu.selected_diff_idx = 2  # VETERAN
+                    self.audio.play('menu_move')
+                elif event.key == pygame.K_4:
+                    self.menu.selected_diff_idx = 3  # MASTER
                     self.audio.play('menu_move')
                 elif event.key == pygame.K_t:
                     chosen_ship = self.menu.ship_keys[self.menu.selected_ship_idx]
@@ -471,7 +429,7 @@ class Game:
                 elif event.key == pygame.K_p:
                     self.training.prev_drill(self)
                     self.audio.play('menu_select')
-                elif pygame.K_1 <= event.key <= pygame.K_7:
+                elif pygame.K_1 <= event.key <= pygame.K_8:
                     idx = event.key - pygame.K_1
                     self.training.set_drill(idx, self)
                     self.audio.play('menu_select')
@@ -544,6 +502,10 @@ class Game:
         if self.player:
             self.player.draw(self.play_surface)
 
+        # Stage Banner Overlay
+        if self.state == "PLAYING":
+            self.stages.draw_banner(self.play_surface)
+
         self.vfx.draw(self.play_surface)
 
         # 2. Blit Play Area with Screen Shake
@@ -559,6 +521,7 @@ class Game:
             self.hud.draw_hud(
                 screen, self.player, self.score, self.high_score,
                 self.multiplier, self.graze_count, self.boss,
+                stage_num=self.stages.stage_number,
                 diff_name=self.current_difficulty
             )
 
@@ -566,4 +529,4 @@ class Game:
         if self.state == "PAUSED":
             self.menu.draw_pause_menu(screen)
         elif self.state == "GAME_OVER":
-            self.menu.draw_game_over(screen, self.score, self.high_score, self.is_new_record, self.player_won)
+            self.menu.draw_game_over(screen, self.score, self.high_score, self.is_new_record, self.player_won, self.graze_count)

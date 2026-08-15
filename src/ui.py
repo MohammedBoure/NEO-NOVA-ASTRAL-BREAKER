@@ -1,5 +1,5 @@
 """
-User Interface, HUD, Menus, Ship Selection & High Score System 2.0
+User Interface, HUD, Menus, Ship Selection, Difficulty Selection & High Score System 2.0
 """
 import math
 import json
@@ -13,7 +13,7 @@ from src.config import (
     COLOR_GOLD, COLOR_WHITE, COLOR_GRAY_DARK, COLOR_GRAY_MID, COLOR_GRAY_LIGHT,
     COLOR_EMERALD, COLOR_ORANGE
 )
-from src.vfx import GlowCache
+from src.assets import AssetManager
 
 SCORE_FILE = os.path.join(os.path.dirname(__file__), "highscore.json")
 
@@ -48,17 +48,18 @@ class HUD:
         self.font_small = pygame.font.Font(None, 18)
         self.font_tiny = pygame.font.Font(None, 15)
 
-    def draw_hud(self, surface, player, score, high_score, multiplier, graze_count, active_boss, diff_name="PILOT"):
+    def draw_hud(self, surface, player, score, high_score, multiplier, graze_count, active_boss, stage_num=1, diff_name="PILOT"):
         # Side HUD Panel
         hud_rect = pygame.Rect(HUD_X, PLAY_AREA_Y, HUD_WIDTH, PLAY_AREA_HEIGHT)
         pygame.draw.rect(surface, COLOR_GRAY_DARK, hud_rect, border_radius=6)
         pygame.draw.rect(surface, COLOR_GRAY_MID, hud_rect, 2, border_radius=6)
 
-        # Header Title
-        title_surf = self.font_mid.render("ASTRAL // HUD 2.0", True, COLOR_CYAN)
+        # Header Title & Stage Indicator
+        title_surf = self.font_mid.render(f"STAGE {stage_num}/3", True, COLOR_CYAN)
         surface.blit(title_surf, (HUD_X + 16, PLAY_AREA_Y + 14))
 
-        diff_badge = self.font_tiny.render(f"[{diff_name}]", True, COLOR_YELLOW)
+        diff_col = DIFFICULTIES.get(diff_name, {}).get("badge_color", COLOR_YELLOW)
+        diff_badge = self.font_tiny.render(f"[{diff_name}]", True, diff_col)
         surface.blit(diff_badge, (HUD_X + HUD_WIDTH - 16 - diff_badge.get_width(), PLAY_AREA_Y + 18))
         pygame.draw.line(surface, COLOR_CYAN, (HUD_X + 16, PLAY_AREA_Y + 38), (HUD_X + HUD_WIDTH - 16, PLAY_AREA_Y + 38), 1)
 
@@ -167,7 +168,7 @@ class HUD:
             surface.blit(txt_k, (HUD_X + 16, y_ctrl + 6 + idx * 17))
             surface.blit(txt_d, (HUD_X + 130, y_ctrl + 6 + idx * 17))
 
-        # 8. Boss Health Bar (Top of Play Area)
+        # 8. Boss Health Bar
         if active_boss and active_boss.active:
             boss_bar_w = PLAY_AREA_WIDTH - 80
             boss_bar_x = PLAY_AREA_X + 40
@@ -190,8 +191,7 @@ class MenuManager:
         self.font_small = pygame.font.Font(None, 20)
         self.font_tiny = pygame.font.Font(None, 16)
 
-        self.menu_mode = "MAIN"  # "MAIN", "TRAINING_SELECT", "SETTINGS"
-        self.selected_option = 0  # 0: Arcade Campaign, 1: Training Dojo, 2: Settings
+        self.selected_option = 0  # 0: Arcade Campaign, 1: Training Dojo
 
         # Ship & Difficulty Selection
         self.selected_ship_idx = 0
@@ -204,17 +204,16 @@ class MenuManager:
         cx = SCREEN_WIDTH // 2
 
         # Title Glow Banner
-        t = pygame.time.get_ticks() * 0.003
         title_surf = self.font_big.render("NEO NOVA // ASTRAL BREAKER", True, COLOR_CYAN)
-        sub_surf = self.font_mid.render("TACTICAL ARCADE BULLET HELL & TRAINING DOJO", True, COLOR_NEON_PINK)
+        sub_surf = self.font_mid.render("TACTICAL ARCADE BULLET HELL & CAMPAIGN", True, COLOR_NEON_PINK)
 
-        surface.blit(title_surf, (cx - title_surf.get_width() // 2, 45))
-        surface.blit(sub_surf, (cx - sub_surf.get_width() // 2, 95))
+        surface.blit(title_surf, (cx - title_surf.get_width() // 2, 38))
+        surface.blit(sub_surf, (cx - sub_surf.get_width() // 2, 88))
 
-        # Mode Selection Tabs (Arcade / Training Dojo)
+        # Mode Selection Tabs
         mode_rects = [
-            pygame.Rect(cx - 240, 130, 220, 36),
-            pygame.Rect(cx + 20, 130, 220, 36)
+            pygame.Rect(cx - 240, 122, 220, 36),
+            pygame.Rect(cx + 20, 122, 220, 36)
         ]
         modes = ["1. ARCADE CAMPAIGN", "2. TRAINING DOJO"]
         for idx, (m_rect, m_label) in enumerate(zip(mode_rects, modes)):
@@ -229,9 +228,11 @@ class MenuManager:
 
         # Ship Selector Cards (4 ships)
         card_w = 220
-        card_h = 300
+        card_h = 295
         start_x = cx - (card_w * 4 + 30) // 2
-        card_y = 185
+        card_y = 172
+
+        am = AssetManager.get_instance()
 
         for i, k in enumerate(self.ship_keys):
             ship = SHIP_TYPES[k]
@@ -248,11 +249,15 @@ class MenuManager:
             # Ship Name & Class
             s_name = self.font_mid.render(ship["name"], True, ship["primary_color"])
             s_class = self.font_tiny.render(ship["class"], True, COLOR_GRAY_LIGHT)
-            surface.blit(s_name, (x + 10, card_y + 12))
-            surface.blit(s_class, (x + 10, card_y + 40))
+            surface.blit(s_name, (x + 10, card_y + 10))
+            surface.blit(s_class, (x + 10, card_y + 36))
 
-            # Ship Preview
-            self._draw_ship_preview(surface, x + card_w // 2, card_y + 90, ship["primary_color"])
+            # Ship Sprite Preview
+            sprite = am.get(f"ships/{k.lower()}")
+            if sprite:
+                surface.blit(sprite, (x + card_w // 2 - sprite.get_width() // 2, card_y + 58))
+            else:
+                self._draw_ship_preview(surface, x + card_w // 2, card_y + 90, ship["primary_color"])
 
             # Stats
             stats = [
@@ -264,35 +269,59 @@ class MenuManager:
             for s_idx, (s_lbl, s_v) in enumerate(stats):
                 txt_lbl = self.font_tiny.render(s_lbl, True, COLOR_GRAY_LIGHT)
                 txt_v = self.font_tiny.render(s_v, True, COLOR_WHITE)
-                sy = card_y + 145 + s_idx * 22
+                sy = card_y + 138 + s_idx * 20
                 surface.blit(txt_lbl, (x + 12, sy))
                 surface.blit(txt_v, (x + card_w - 12 - txt_v.get_width(), sy))
 
             # Special Weapon Text
             spec_lbl = self.font_tiny.render(f"★ {ship['special_name']}", True, ship["accent_color"])
-            surface.blit(spec_lbl, (x + 12, card_y + 240))
+            surface.blit(spec_lbl, (x + 12, card_y + 232))
 
             if is_sel:
                 sel_txt = self.font_tiny.render("▶ ACTIVE CRAFT ◀", True, COLOR_YELLOW)
-                surface.blit(sel_txt, (x + card_w // 2 - sel_txt.get_width() // 2, card_y + card_h - 22))
+                surface.blit(sel_txt, (x + card_w // 2 - sel_txt.get_width() // 2, card_y + card_h - 20))
 
-        # Difficulty Presets Selector Bar
-        diff_key = self.diff_keys[self.selected_diff_idx]
-        diff_info = DIFFICULTIES[diff_key]
-        d_bar = pygame.Rect(cx - 380, 505, 760, 52)
-        pygame.draw.rect(surface, (18, 22, 34), d_bar, border_radius=6)
-        pygame.draw.rect(surface, diff_info["badge_color"], d_bar, 2, border_radius=6)
+        # Difficulty Presets Selection Grid (4 Options: Cadet, Pilot, Veteran, Master)
+        d_grid_y = 485
+        d_card_w = 220
+        d_card_h = 100
+        d_start_x = cx - (d_card_w * 4 + 30) // 2
 
-        d_title = self.font_small.render(f"DIFFICULTY: {diff_info['name']} [PRESS 1, 2, 3]", True, diff_info["badge_color"])
-        d_desc = self.font_tiny.render(diff_info["desc"], True, COLOR_WHITE)
-        surface.blit(d_title, (cx - d_title.get_width() // 2, 513))
-        surface.blit(d_desc, (cx - d_desc.get_width() // 2, 533))
+        for d_idx, d_key in enumerate(self.diff_keys):
+            d_info = DIFFICULTIES[d_key]
+            dx = d_start_x + d_idx * (d_card_w + 10)
+            is_d_sel = (d_idx == self.selected_diff_idx)
+
+            d_rect = pygame.Rect(dx, d_grid_y, d_card_w, d_card_h)
+            d_bg = (24, 30, 46) if is_d_sel else (14, 16, 24)
+            d_border = d_info["badge_color"] if is_d_sel else COLOR_GRAY_MID
+
+            pygame.draw.rect(surface, d_bg, d_rect, border_radius=6)
+            pygame.draw.rect(surface, d_border, d_rect, 3 if is_d_sel else 1, border_radius=6)
+
+            # Difficulty Title
+            d_head = self.font_small.render(f"[{d_idx + 1}] {d_key}", True, d_info["badge_color"])
+            surface.blit(d_head, (dx + 10, d_grid_y + 8))
+
+            # Description (wrapped)
+            desc_words = d_info["desc"].split(" ")
+            line1 = " ".join(desc_words[:6])
+            line2 = " ".join(desc_words[6:])
+            txt_l1 = self.font_tiny.render(line1, True, COLOR_WHITE if is_d_sel else COLOR_GRAY_LIGHT)
+            txt_l2 = self.font_tiny.render(line2, True, COLOR_WHITE if is_d_sel else COLOR_GRAY_LIGHT)
+            surface.blit(txt_l1, (dx + 10, d_grid_y + 32))
+            surface.blit(txt_l2, (dx + 10, d_grid_y + 48))
+
+            # Modifiers summary
+            mod_str = f"Spd: {int(d_info['bullet_speed_mult']*100)}% | Pts: x{d_info['score_mult']}"
+            txt_mod = self.font_tiny.render(mod_str, True, d_info["badge_color"] if is_d_sel else COLOR_GRAY_MID)
+            surface.blit(txt_mod, (dx + 10, d_grid_y + 74))
 
         # Footer Launch Instructions
-        foot_1 = self.font_mid.render("Press [A / D] or [Arrows] to Choose Ship  |  [1 / 2 / 3] Difficulty", True, COLOR_WHITE)
-        foot_2 = self.font_mid.render("Press [ENTER] or [SPACE] to Launch  |  [T] Training Dojo  |  [S] Settings", True, COLOR_CYAN)
-        surface.blit(foot_1, (cx - foot_1.get_width() // 2, 580))
-        surface.blit(foot_2, (cx - foot_2.get_width() // 2, 620))
+        foot_1 = self.font_mid.render("Press [A / D / Arrows] Ship  |  [1 / 2 / 3 / 4] Select Difficulty Level", True, COLOR_WHITE)
+        foot_2 = self.font_mid.render("Press [ENTER] or [SPACE] to Launch Mission  |  [T] Training Dojo", True, COLOR_CYAN)
+        surface.blit(foot_1, (cx - foot_1.get_width() // 2, 605))
+        surface.blit(foot_2, (cx - foot_2.get_width() // 2, 645))
 
     def _draw_ship_preview(self, surface, cx, cy, primary_color):
         pts = [
@@ -321,7 +350,7 @@ class MenuManager:
         surface.blit(txt_d, (cx - txt_d.get_width() // 2, cy + 30))
         surface.blit(txt_q, (cx - txt_q.get_width() // 2, cy + 70))
 
-    def draw_game_over(self, surface, score, high_score, is_new_record, player_won=False):
+    def draw_game_over(self, surface, score, high_score, is_new_record, player_won=False, graze_count=0):
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 195))
         surface.blit(overlay, (0, 0))
@@ -329,25 +358,41 @@ class MenuManager:
         cx = SCREEN_WIDTH // 2
         cy = SCREEN_HEIGHT // 2
 
-        title_txt = "MISSION ACCOMPLISHED!" if player_won else "HULL DESTROYED // GAME OVER"
+        title_txt = "★ CAMPAIGN ACCOMPLISHED! ★" if player_won else "HULL DESTROYED // GAME OVER"
         title_col = COLOR_GREEN if player_won else COLOR_RED
 
         t_surf = self.font_big.render(title_txt, True, title_col)
-        surface.blit(t_surf, (cx - t_surf.get_width() // 2, cy - 140))
+        surface.blit(t_surf, (cx - t_surf.get_width() // 2, cy - 150))
+
+        # Performance Grade
+        if player_won:
+            if score >= 500000:
+                grade, g_col = "RANK: S (SUPREME ACE)", COLOR_GOLD
+            elif score >= 300000:
+                grade, g_col = "RANK: A (ELITE PILOT)", COLOR_CYAN
+            elif score >= 150000:
+                grade, g_col = "RANK: B (VETERAN FIGHTER)", COLOR_GREEN
+            else:
+                grade, g_col = "RANK: C (OPERATOR)", COLOR_YELLOW
+            g_surf = self.font_mid.render(grade, True, g_col)
+            surface.blit(g_surf, (cx - g_surf.get_width() // 2, cy - 95))
 
         if is_new_record:
             rec_txt = self.font_mid.render("★ NEW RECORD HIGH SCORE! ★", True, COLOR_GOLD)
-            surface.blit(rec_txt, (cx - rec_txt.get_width() // 2, cy - 80))
+            surface.blit(rec_txt, (cx - rec_txt.get_width() // 2, cy - 60))
 
         s_surf = self.font_mid.render(f"FINAL SCORE: {score:,}", True, COLOR_WHITE)
         h_surf = self.font_mid.render(f"HIGH SCORE:  {high_score:,}", True, COLOR_GOLD)
-        surface.blit(s_surf, (cx - s_surf.get_width() // 2, cy - 30))
-        surface.blit(h_surf, (cx - h_surf.get_width() // 2, cy + 10))
+        g_txt = self.font_small.render(f"TOTAL GRAZE: {graze_count}", True, COLOR_CYAN)
+
+        surface.blit(s_surf, (cx - s_surf.get_width() // 2, cy - 20))
+        surface.blit(h_surf, (cx - h_surf.get_width() // 2, cy + 14))
+        surface.blit(g_txt, (cx - g_txt.get_width() // 2, cy + 44))
 
         r_surf = self.font_mid.render("Press [ENTER] or [SPACE] to Retry Mission", True, COLOR_CYAN)
         t_surf2 = self.font_small.render("Press [T] to Practice in Training Dojo", True, COLOR_YELLOW)
-        m_surf = self.font_small.render("Press [M] to Return to Ship Selector", True, COLOR_GRAY_LIGHT)
+        m_surf = self.font_small.render("Press [M] to Return to Ship & Difficulty Selection", True, COLOR_GRAY_LIGHT)
 
-        surface.blit(r_surf, (cx - r_surf.get_width() // 2, cy + 70))
-        surface.blit(t_surf2, (cx - t_surf2.get_width() // 2, cy + 110))
-        surface.blit(m_surf, (cx - m_surf.get_width() // 2, cy + 140))
+        surface.blit(r_surf, (cx - r_surf.get_width() // 2, cy + 85))
+        surface.blit(t_surf2, (cx - t_surf2.get_width() // 2, cy + 125))
+        surface.blit(m_surf, (cx - m_surf.get_width() // 2, cy + 155))

@@ -1,7 +1,8 @@
 """
 Multi-Phase Boss Battles & Complex Danmaku Choreography 2.0
 Features the ASTRAL DREADNOUGHT // AETHEL-01 with multi-stage phase transitions,
-animated quantum reactor core, tracking flak turrets, and difficulty-scaled bullet patterns.
+crisp multi-part sprite rendering, animated quantum reactor core, tracking flak turrets,
+and difficulty-scaled bullet patterns.
 """
 import math
 import random
@@ -13,6 +14,7 @@ from src.config import (
 from src.weapons import EnemyBullet
 from src.drops import DropItem
 from src.vfx import GlowCache
+from src.assets import AssetManager
 
 class AstralDreadnought:
     def __init__(self, x=PLAY_AREA_WIDTH / 2, y=-140, start_phase=1):
@@ -20,7 +22,7 @@ class AstralDreadnought:
         self.x = x
         self.y = y
         self.target_y = 140
-        self.radius = 62
+        self.radius = 64
         self.active = True
         self.is_boss = True
 
@@ -94,14 +96,14 @@ class AstralDreadnought:
         sound_manager.play('big_boom')
         vfx_manager.trigger_flash((255, 255, 255), 255)
         vfx_manager.add_trauma(1.0)
-        for _ in range(10):
-            ox = random.uniform(-70, 70)
+        for _ in range(12):
+            ox = random.uniform(-75, 75)
             oy = random.uniform(-45, 45)
-            vfx_manager.spawn_explosion(self.x + ox, self.y + oy, size=2.2, color=COLOR_GOLD)
+            vfx_manager.spawn_explosion(self.x + ox, self.y + oy, size=2.4, color=COLOR_GOLD)
 
     def spawn_drops(self, drops_list):
-        for _ in range(14):
-            drops_list.append(DropItem(self.x + random.uniform(-50, 50), self.y + random.uniform(-30, 30), item_type="score", value=2500))
+        for _ in range(16):
+            drops_list.append(DropItem(self.x + random.uniform(-60, 60), self.y + random.uniform(-30, 30), item_type="score", value=2500))
         drops_list.append(DropItem(self.x - 30, self.y, item_type="heal", value=50))
         drops_list.append(DropItem(self.x, self.y, item_type="power", value=1))
         drops_list.append(DropItem(self.x + 30, self.y, item_type="bomb", value=1))
@@ -110,7 +112,7 @@ class AstralDreadnought:
     def update(self, dt, player, enemy_bullets, sound_manager, vfx_manager, bullet_speed_scale=1.0, fire_rate_scale=1.0):
         self.elapsed += dt
         self.phase_timer += dt
-        self.core_rotation += 3.0 * dt
+        self.core_rotation += 3.2 * dt
 
         if self.hit_flash_timer > 0:
             self.hit_flash_timer -= dt
@@ -153,7 +155,7 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x, self.y + 20,
                     math.cos(ang) * spd, math.sin(ang) * spd,
-                    color=COLOR_CYAN, radius=5, bullet_style="orb"
+                    color=COLOR_CYAN, radius=5, bullet_style="orb", color_name="cyan"
                 ))
 
         self.sub_attack_timer += dt * fire_rate_scale
@@ -165,7 +167,7 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x + side, self.y + 10,
                     math.cos(aim_angle) * spd, math.sin(aim_angle) * spd,
-                    color=COLOR_YELLOW, radius=4, bullet_style="needle"
+                    color=COLOR_YELLOW, radius=4, bullet_style="needle", color_name="yellow"
                 ))
 
     def _update_phase_2(self, dt, player, enemy_bullets, sound_manager, bullet_speed_scale, fire_rate_scale):
@@ -180,7 +182,7 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x, self.y + 12,
                     math.cos(ang) * spd, math.sin(ang) * spd,
-                    color=COLOR_NEON_PINK, radius=4, bullet_style="orb"
+                    color=COLOR_NEON_PINK, radius=4, bullet_style="orb", color_name="pink"
                 ))
 
         self.sub_attack_timer += dt * fire_rate_scale
@@ -209,7 +211,7 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x - 22, self.y + 15,
                     math.cos(ang) * spd, math.sin(ang) * spd,
-                    color=COLOR_RED, radius=4, bullet_style="orb"
+                    color=COLOR_RED, radius=4, bullet_style="orb", color_name="red"
                 ))
             for arm in range(3):
                 ang = -self.spiral_angle + arm * (2 * math.pi / 3)
@@ -217,7 +219,7 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x + 22, self.y + 15,
                     math.cos(ang) * spd, math.sin(ang) * spd,
-                    color=COLOR_ORANGE, radius=4, bullet_style="orb"
+                    color=COLOR_ORANGE, radius=4, bullet_style="orb", color_name="orange"
                 ))
 
         self.sub_attack_timer += dt * fire_rate_scale
@@ -232,44 +234,38 @@ class AstralDreadnought:
                 enemy_bullets.append(EnemyBullet(
                     self.x, self.y + 30,
                     math.cos(ang) * spd, math.sin(ang) * spd,
-                    color=COLOR_GOLD, radius=4, bullet_style="needle"
+                    color=COLOR_GOLD, radius=4, bullet_style="needle", color_name="gold"
                 ))
 
     def draw(self, surface):
         cx, cy = int(self.x), int(self.y)
-        body_col = COLOR_WHITE if self.hit_flash_timer > 0 else (
-            COLOR_CYAN if self.current_phase == 1 else (
-                COLOR_NEON_PINK if self.current_phase == 2 else COLOR_RED
-            )
-        )
+        am = AssetManager.get_instance()
+        hull_sprite = am.get("bosses/dreadnought_hull")
+        core_sprite = am.get("bosses/dreadnought_core")
 
-        # Draw Side Armor Wings
-        wing_pts = [
-            (cx - 80, cy - 22), (cx - 40, cy + 32), (cx - 16, cy + 12),
-            (cx + 16, cy + 12), (cx + 40, cy + 32), (cx + 80, cy - 22),
-            (cx + 48, cy - 48), (cx - 48, cy - 48)
-        ]
-        pygame.draw.polygon(surface, (18, 14, 28), wing_pts)
-        pygame.draw.polygon(surface, body_col, wing_pts, 3)
+        # Hull Sprite Rendering
+        if hull_sprite:
+            if self.hit_flash_timer > 0:
+                flash_surf = hull_sprite.copy()
+                flash_surf.fill((255, 255, 255, 210), special_flags=pygame.BLEND_RGB_ADD)
+                surface.blit(flash_surf, (cx - hull_sprite.get_width() // 2, cy - hull_sprite.get_height() // 2))
+            else:
+                surface.blit(hull_sprite, (cx - hull_sprite.get_width() // 2, cy - hull_sprite.get_height() // 2))
+        else:
+            body_col = COLOR_WHITE if self.hit_flash_timer > 0 else COLOR_CYAN
+            pygame.draw.circle(surface, body_col, (cx, cy), self.radius, 3)
 
-        # Central Quantum Reactor Core
-        core_rad = 24
-        core_surf = pygame.Surface((core_rad * 4, core_rad * 4), pygame.SRCALPHA)
-        c_cx, c_cy = core_rad * 2, core_rad * 2
-
-        for i in range(6):
-            ang = self.core_rotation + i * (math.pi / 3)
-            ex = c_cx + math.cos(ang) * core_rad
-            ey = c_cy + math.sin(ang) * core_rad
-            pygame.draw.line(core_surf, body_col, (c_cx, c_cy), (int(ex), int(ey)), 3)
-
-        pygame.draw.circle(core_surf, COLOR_WHITE, (c_cx, c_cy), 8)
-        pygame.draw.circle(core_surf, body_col, (c_cx, c_cy), core_rad, 2)
-        surface.blit(core_surf, (cx - core_rad * 2, cy - core_rad * 2), special_flags=pygame.BLEND_ADD)
+        # Rotating Quantum Reactor Core
+        if core_sprite:
+            deg = math.degrees(self.core_rotation)
+            rot_core = pygame.transform.rotate(core_sprite, deg)
+            surface.blit(rot_core, (cx - rot_core.get_width() // 2, cy - rot_core.get_height() // 2), special_flags=pygame.BLEND_ADD)
+        else:
+            pygame.draw.circle(surface, COLOR_RED, (cx, cy), 18, 2)
 
         # Phase Transition Invulnerability Shield
         if self.is_invulnerable:
-            shield_surf = pygame.Surface((190, 150), pygame.SRCALPHA)
-            alpha = int(100 + 60 * math.sin(pygame.time.get_ticks() * 0.01))
-            pygame.draw.ellipse(shield_surf, (0, 240, 255, alpha), (10, 10, 170, 130), 3)
-            surface.blit(shield_surf, (cx - 95, cy - 75), special_flags=pygame.BLEND_ADD)
+            shield_surf = pygame.Surface((200, 160), pygame.SRCALPHA)
+            alpha = int(110 + 60 * math.sin(pygame.time.get_ticks() * 0.01))
+            pygame.draw.ellipse(shield_surf, (0, 240, 255, alpha), (10, 10, 180, 140), 3)
+            surface.blit(shield_surf, (cx - 100, cy - 80), special_flags=pygame.BLEND_ADD)
